@@ -22,6 +22,19 @@ def test_prompt_cache_round_trip(tmp_path):
     assert normalize_prompt("a\n\n b\tc") == "a b c"
 
 
+def test_prompt_cache_recovers_from_invalid_entries(tmp_path):
+    path = tmp_path / "prompt_cache.json"
+    response = AssistantResponse(text="answer", sources=[], generation_time_ms=1.0, tokens_used=1)
+
+    for contents in ('{"entries": null}', '{"entries": []}'):
+        path.write_text(contents)
+        cache = PromptResponseCache(path)
+        assert cache.get("question") is None
+
+        cache.set("question", response)
+        assert PromptResponseCache(path).get("question")["text"] == "answer"
+
+
 def test_prompt_cache_separates_system_context(tmp_path):
     cache = PromptResponseCache(tmp_path / "prompt_cache.json")
     response = AssistantResponse(
