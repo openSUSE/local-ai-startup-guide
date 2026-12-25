@@ -79,7 +79,8 @@ class PromptResponseCache:
         if not isinstance(loaded, dict):
             loaded = {"version": 1, "entries": {}}
         loaded.setdefault("version", 1)
-        loaded.setdefault("entries", {})
+        if not isinstance(loaded.get("entries"), dict):
+            loaded["entries"] = {}
         self._data = loaded
         return self._data
 
