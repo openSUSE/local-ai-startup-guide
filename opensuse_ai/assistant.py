@@ -226,7 +226,6 @@ class Assistant:
             raise RuntimeError("Model not loaded. Call load_model() first.")
 
         sys_ctx_str = self._format_system_context(system_context)
-        cache_context = self._cache_context(sys_ctx_str)
         if is_prompt_injection_attempt(question):
             response = AssistantResponse(
                 text=SAFE_PROMPT_INJECTION_RESPONSE,
@@ -237,6 +236,8 @@ class Assistant:
             self._append_history(question, response.text)
             return response
 
+        rag_populated = self.rag.is_populated
+        cache_context = self._cache_context(sys_ctx_str, rag_populated=rag_populated)
         cached_response = self._get_cached_response(question, cache_context)
         if cached_response is not None:
             self._append_history(question, cached_response.text)
@@ -245,7 +246,7 @@ class Assistant:
         # 1. Retrieve relevant documentation
         rag_results = []
         rag_context = "No documentation indexed yet."
-        if self.rag.is_populated:
+        if rag_populated:
             rag_results = self.rag.retrieve(question)
             # Budget retrieved context to the model window (1 token ≈ 4 chars).
             # Reserve room for generation plus question/history/scaffolding,
@@ -344,7 +345,7 @@ class Assistant:
             return f"Current System State:\n{system_context.summary()}"
         return "System context: Not available (running in demo mode)."
 
-    def _cache_context(self, system_context: str) -> str:
+    def _cache_context(self, system_context: str, *, rag_populated: bool) -> str:
         """Build the non-prompt part of the prompt-cache key."""
         model_id = (
             self.config.model.api_model_id
@@ -356,6 +357,7 @@ class Assistant:
                 f"inference_mode={self.inference_mode}",
                 f"model={model_id}",
                 f"rag_collection={self.config.rag.collection_name}",
+                f"rag_populated={rag_populated}",
                 f"rag_top_k={self.config.rag.top_k}",
                 f"rag_rerank={self.config.rag.rerank}",
                 system_context,

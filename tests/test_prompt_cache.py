@@ -133,3 +133,29 @@ def test_assistant_blocks_prompt_injection_before_retrieval_or_generation(tmp_pa
     assert response.sources == []
     assert response.tokens_used == 0
     assert rag.retrieve_calls == 0
+
+
+def test_assistant_retrieves_after_index_becomes_available(tmp_path):
+    cfg = Config()
+    cfg.prompt_cache.path = str(tmp_path / "prompt_cache.json")
+    question = "How do I install Firefox?"
+
+    empty_rag = _FakeRAG()
+    empty_rag.is_populated = False
+    first = Assistant(cfg, empty_rag)
+    first._local_model = object()
+    first._generate_local = lambda messages: ("No documentation available.", 5)
+    assert first.ask(question).sources == []
+
+    # Simulate restarting the assistant after indexing documentation.
+    rag = _FakeRAG()
+    second = Assistant(cfg, rag)
+    second._local_model = object()
+    second._generate_local = lambda messages: ("Use zypper install firefox.", 5)
+    answer = second.ask(question)
+
+    assert not answer.cached
+    assert rag.retrieve_calls == 1
+    assert answer.sources
+    assert second.ask(question).cached
+    assert rag.retrieve_calls == 1
