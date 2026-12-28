@@ -153,3 +153,23 @@ def test_score_batch_single_call(monkeypatch):
     assert calls["n"] == 1
     assert out["x"] == (5, "a")
     assert out["y"] == (3, "b")
+
+
+def test_parse_judge_batch_preserves_scores_after_invalid_score():
+    from opensuse_ai.quality import parse_judge_batch
+
+    text = '[{"id":"a","score":5},{"id":"b","score":null},{"id":"c","score":4,"reason":"ok"}]'
+    out = parse_judge_batch(text, ["a", "b", "c"])
+
+    assert out["a"][0] == 5
+    assert out["b"][0] == 1
+    assert out["c"] == (4, "ok")
+
+
+def test_parse_judge_batch_skips_non_object_entries():
+    from opensuse_ai.quality import parse_judge_batch
+
+    out = parse_judge_batch('[null, {"id":"b","score":4}]', ["a", "b"])
+
+    assert out["a"][0] == 1
+    assert out["b"][0] == 4

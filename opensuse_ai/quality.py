@@ -136,13 +136,19 @@ def parse_judge_batch(text: str, ids: list[str]) -> dict[str, tuple[int, str]]:
     match = re.search(r"\[.*\]", text, flags=re.DOTALL)
     if match:
         try:
-            for entry in json.loads(match.group(0)):
-                eid = str(entry.get("id", ""))
+            entries = json.loads(match.group(0))
+        except json.JSONDecodeError:
+            entries = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            eid = str(entry.get("id", ""))
+            try:
                 score = int(entry.get("score", 0))
-                if eid and 1 <= score <= 5:
-                    out[eid] = (score, str(entry.get("reason", "")).strip())
-        except (ValueError, TypeError):
-            pass
+            except (ValueError, TypeError, OverflowError):
+                continue
+            if eid and 1 <= score <= 5:
+                out[eid] = (score, str(entry.get("reason", "")).strip())
     for eid in ids:
         out.setdefault(eid, (1, "missing from batch verdict"))
     return out
