@@ -66,3 +66,23 @@ def test_import_bundle_restores_runtime_files(tmp_path: Path):
         / "opensuse_docs.lance"
         / "data.bin"
     ).read_bytes() == b"vectors"
+
+
+def test_bundle_restores_symlinked_embedding_snapshot(tmp_path: Path):
+    source = _cfg(tmp_path / "source")
+    cache = Path(source.embedding.cache_dir) / "models--x"
+    blob = cache / "blobs" / "abc"
+    blob.parent.mkdir(parents=True)
+    blob.write_bytes(b"[]")
+    snapshot = cache / "snapshots" / "rev" / "modules.json"
+    snapshot.parent.mkdir(parents=True)
+    snapshot.symlink_to("../../blobs/abc")
+
+    bundle = tmp_path / "bundle.tar.gz"
+    export_bundle(source, bundle)
+    target = _cfg(tmp_path / "target")
+    import_bundle(target, bundle)
+
+    restored = Path(target.embedding.cache_dir) / "models--x"
+    assert (restored / "snapshots" / "rev" / "modules.json").read_bytes() == b"[]"
+    assert (restored / "blobs" / "abc").read_bytes() == b"[]"
