@@ -42,7 +42,7 @@ def export_bundle(config: Config, output_path: str | Path) -> BundleResult:
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
 
         mode = "w:gz" if str(output).endswith((".gz", ".tgz")) else "w"
-        with tarfile.open(output, mode) as tar:
+        with tarfile.open(output, mode, dereference=True) as tar:
             tar.add(manifest_path, arcname=f"{BUNDLE_ROOT}/{MANIFEST_NAME}")
             for src, arcname in files:
                 tar.add(src, arcname=f"{BUNDLE_ROOT}/{arcname}")
@@ -118,9 +118,10 @@ def _collect_runtime_files(config: Config) -> list[tuple[Path, str]]:
 
 def _arcname_for_data_path(config: Config, path: Path) -> str:
     data_dir = Path(config.data_dir).resolve()
-    resolved = path.resolve()
+    # Hugging Face snapshots link to blobs. Check the target but keep the snapshot name.
     try:
-        rel = resolved.relative_to(data_dir)
+        path.resolve().relative_to(data_dir)
+        rel = path.parent.resolve().relative_to(data_dir) / path.name
     except ValueError as exc:
         raise ValueError(f"Runtime path is outside data_dir: {path}") from exc
     return str(Path("data") / rel)
